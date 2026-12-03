@@ -365,6 +365,14 @@ footer{font-size:.85rem}
         song("https://.../bai-hat.mp3", "Tên bài", "Ca sĩ", "https://.../bia.jpg");
       Google Drive & Dropbox: cứ dán link chia sẻ ("Bất kỳ ai có liên kết"),
       trang tự đổi sang link nghe được.
+   2b) NHẠC TỪ GITHUB (repo công khai): upload file .mp3 và ảnh bìa vào repo, rồi
+      CÁCH 1 – điền 1 lần dòng GITHUB bên dưới, sau đó chỉ cần gõ tên file:
+        const GITHUB="TenGithub/TenRepo/main/music";   // tên-người-dùng/tên-repo/nhánh/thư-mục
+        song("bai-hat.mp3", "Tên bài", "Ca sĩ", "bia.jpg");
+      CÁCH 2 – dán thẳng link của file trên github.com (link nào cũng được):
+        song("https://github.com/TenGithub/TenRepo/blob/main/music/bai-hat.mp3", "Tên bài", "Ca sĩ");
+      (Nếu trang này cũng nằm trong repo/GitHub Pages thì viết song("music/bai-hat.mp3") là được.)
+
    3) Spotify / SoundCloud / Zing MP3...: không phát trực tiếp được, bấm vào sẽ
       mở sang trang đó:
         song("https://open.spotify.com/track/...", "Tên bài", "Ca sĩ", "ảnh bìa");
@@ -378,17 +386,23 @@ footer{font-size:.85rem}
    XÓA: xóa cả dòng.   ĐỔI THỨ TỰ: cắt dòng rồi dán lên / xuống.
    LƯU Ý: nhớ giữ dấu " " và dấu ; ở cuối mỗi dòng.
    ===================================================================== */
+const GITHUB="";   // vd: "TenGithub/TenRepo/main/music"  (để trống nếu không dùng)
 const MUSIC=[],GAMES=[];
 
-song("https://www.youtube.com/watch?v=rYWLIJB214Q&list=RDNbKCJtFkQ4s&index=5");                   // ← bỏ // ở đầu dòng rồi thay link của bạn
+song("synth","Neon Demo (nhạc mẫu)","Synth tạo trực tiếp trên trang");   // bài mẫu, xóa nếu không cần
+// song("https://www.youtube.com/watch?v=XXXXXXXXXXX");                   // ← bỏ // ở đầu dòng rồi thay link của bạn
 
-game("Elden Ring","GOTY 2022,hơn 100 giờ chơi","https://store.steampowered.com/app/1245620");
-game("Sekiro","GOTY 2018","https://store.steampowered.com/app/814380");
+game("Game mẫu 1","Sửa hoặc xóa dòng này trong phần cấu hình");
+game("Game mẫu 2","Ghi chú về rank, giờ chơi…","","","Thỉnh thoảng");
 // game("Tên game","Ghi chú","https://store.steampowered.com/app/730");
 
 /* ================= HẾT PHẦN CẤU HÌNH – bên dưới là code, không cần sửa ================= */
 function ytid(u){const m=String(u).match(/(?:youtu\.be\/|v=|shorts\/|embed\/|live\/)([\w-]{11})/);return m&&m[1]}
-function fixU(u,k){u=String(u||"").trim();if(!u)return"";const g=u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=\w+&)?id=)([\w-]+)/);
+function gh(u){try{return encodeURI(decodeURI(u))}catch(e){return u}}
+function fixU(u,k){u=String(u||"").trim();if(!u||u==="synth")return u;
+const m=u.match(/^https?:\/\/(?:www\.)?github\.com\/([^\/]+)\/([^\/]+)\/(?:blob|raw)\/(.+?)(?:\?.*)?$/i);
+if(m)return gh("https://raw.githubusercontent.com/"+m[1]+"/"+m[2]+"/"+m[3]);
+if(GITHUB&&!/^([a-z][\w+.-]*:|\/\/|\/|\.)/i.test(u))return gh("https://raw.githubusercontent.com/"+GITHUB.replace(/^\/|\/$/g,"")+"/"+u);const g=u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=\w+&)?id=)([\w-]+)/);
 if(g)return k==="img"?"https://lh3.googleusercontent.com/d/"+g[1]:"https://drive.google.com/uc?export=download&id="+g[1];
 if(/dropbox\.com/.test(u))return u.replace("www.dropbox.com","dl.dropboxusercontent.com").replace(/([?&])dl=\d&?/,"$1").replace(/[?&]$/,"");return u}
 function song(url,title,artist,cover){url=String(url||"").trim();const t={title:title||"",artist:artist||"",cover:fixU(cover,"img"),src:"",link:"",yt:""},y=ytid(url);
