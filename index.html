@@ -389,7 +389,7 @@ footer{font-size:.85rem}
 const GITHUB="";   // vd: "TenGithub/TenRepo/main/music"  (để trống nếu không dùng)
 const MUSIC=[],GAMES=[];
 
-song("https://github.com/tiendz1/DongDaiTien/blob/main/Neunhutachangcon.mp3","Nếu Như Ta Chẳng Còn","MCK,A$AP Ướt Mi");   // bài mẫu, xóa nếu không cần
+song("https://github.com/tiendz1/DongDaiTien/blob/main/Neunhutachangcon.mp3","Nếu Như Ta Chẳng Còn","MCK,A$AP Ướt Mi");
 // song("https://www.youtube.com/watch?v=XXXXXXXXXXX");                   // ← bỏ // ở đầu dòng rồi thay link của bạn
 
 game("Sekiro","GOTY 2018","https://store.steampowered.com/app/814380");
@@ -398,6 +398,10 @@ game("Elden Ring","GOTY 2022,hơn 100 giờ chơi","https://store.steampowered.c
 
 /* ================= HẾT PHẦN CẤU HÌNH – bên dưới là code, không cần sửa ================= */
 function ytid(u){const m=String(u).match(/(?:youtu\.be\/|v=|shorts\/|embed\/|live\/)([\w-]{11})/);return m&&m[1]}
+function ghAlts(u){const m=String(u).match(/^https?:\/\/(?:www\.)?github\.com\/([^\/]+)\/([^\/]+)\/(?:blob|raw)\/([^\/]+)\/(.+?)(?:\?.*)?$/i);if(!m)return[];
+const a=[],p=gh(m[4]),H=location.hostname.toLowerCase(),R=m[2].toLowerCase();
+if(H===m[1].toLowerCase()+".github.io"&&(location.pathname.toLowerCase().indexOf("/"+R+"/")===0||R===H))a.push(p);
+a.push("https://cdn.jsdelivr.net/gh/"+m[1]+"/"+m[2]+"@"+m[3]+"/"+p);a.push("https://raw.githubusercontent.com/"+m[1]+"/"+m[2]+"/"+m[3]+"/"+p);return a}
 function gh(u){try{return encodeURI(decodeURI(u))}catch(e){return u}}
 function fixU(u,k){u=String(u||"").trim();if(!u||u==="synth")return u;
 const m=u.match(/^https?:\/\/(?:www\.)?github\.com\/([^\/]+)\/([^\/]+)\/(?:blob|raw)\/(.+?)(?:\?.*)?$/i);
@@ -405,10 +409,11 @@ if(m)return gh("https://raw.githubusercontent.com/"+m[1]+"/"+m[2]+"/"+m[3]);
 if(GITHUB&&!/^([a-z][\w+.-]*:|\/\/|\/|\.)/i.test(u))return gh("https://raw.githubusercontent.com/"+GITHUB.replace(/^\/|\/$/g,"")+"/"+u);const g=u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=\w+&)?id=)([\w-]+)/);
 if(g)return k==="img"?"https://lh3.googleusercontent.com/d/"+g[1]:"https://drive.google.com/uc?export=download&id="+g[1];
 if(/dropbox\.com/.test(u))return u.replace("www.dropbox.com","dl.dropboxusercontent.com").replace(/([?&])dl=\d&?/,"$1").replace(/[?&]$/,"");return u}
-function song(url,title,artist,cover){url=String(url||"").trim();const t={title:title||"",artist:artist||"",cover:fixU(cover,"img"),src:"",link:"",yt:""},y=ytid(url);
+function song(url,title,artist,cover){url=String(url||"").trim();
+if(GITHUB&&url!=="synth"&&!/^([a-z][\w+.-]*:|\/\/|\/|\.)/i.test(url)){const g=GITHUB.replace(/^\/|\/$/g,"").split("/");url="https://github.com/"+g[0]+"/"+g[1]+"/blob/"+g[2]+"/"+g.slice(3).concat(url).join("/")}const t={title:title||"",artist:artist||"",cover:fixU(cover,"img"),src:"",link:"",yt:""},y=ytid(url);
 if(y){t.yt=y;t.link=url;t.cover=t.cover||"https://i.ytimg.com/vi/"+y+"/hqdefault.jpg";if(!t.title){t.title="Đang tải tên bài…";t.auto=1}}
 else if(/spotify\.com|soundcloud\.com|music\.apple\.com|zingmp3\.vn|nhaccuatui\.com|deezer\.com/i.test(url)){t.link=url;t.title=t.title||"Bài hát"}
-else{t.src=fixU(url,"aud");if(!t.title)t.title=/drive\.google/.test(url)?"Bài hát":decodeURIComponent(url.split("/").pop().split("?")[0].replace(/\.\w+$/,"")).replace(/[-_]+/g," ")}
+else{const al=ghAlts(url);if(al.length){t.src=al[0];t.alts=al.slice(1)}else t.src=fixU(url,"aud");if(!t.title)t.title=/drive\.google/.test(url)?"Bài hát":decodeURIComponent(url.split("/").pop().split("?")[0].replace(/\.\w+$/,"")).replace(/[-_]+/g," ")}
 MUSIC.push(t)}
 function game(name,note,link,cover,status){const s=String(link||"").match(/store\.steampowered\.com\/app\/(\d+)/);
 GAMES.push({name:name||"Game",note:note||"",link:link||"",cover:fixU(cover,"img")||(s?"https://cdn.cloudflare.steamstatic.com/steam/apps/"+s[1]+"/header.jpg":""),status:status||"Đang chơi"})}
@@ -559,22 +564,23 @@ function cv(el,t,i,ic){if(t.cover){el.style.backgroundImage='url("'+String(t.cov
 function toast(m){const s=$("#ts");s.textContent=m;s.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>s.classList.remove("on"),2800)}
 function bar(p){$("#pfil").style.width=Math.min(100,p*100)+"%"}
 function sync(){document.querySelectorAll(".tr").forEach((b,i)=>{b.classList.toggle("cur",i===ix);b.classList.toggle("go",i===ix&&pp)});$("#bm").classList.toggle("on",pp);pl.classList.toggle("on",ix>=0);pl.classList.toggle("pp",pp);$("#ppb").textContent=pp?"❚❚":"▶"}
+function pe(e){if(e&&e.name==="NotAllowedError"){pp=false;sync();toast("Trình duyệt đang chặn tự phát, bấm ▶ một lần nữa nhé")}}
 function halt(){au.pause();clearInterval(sy);if(yr)try{yp.pauseVideo()}catch(e){}}
 function ytTick(){try{bar(yp.getCurrentTime()/yp.getDuration())}catch(e){}}
 function ytMake(){if(yp||!(window.YT&&YT.Player))return;const d=document.createElement("div");d.id="ytp";d.style.cssText="position:fixed;right:0;bottom:0;width:2px;height:2px;opacity:.01;pointer-events:none";document.body.append(d);
 yp=new YT.Player("ytp",{width:"2",height:"2",playerVars:{playsinline:1,controls:0,disablekb:1,rel:0},events:{onReady:()=>{yr=true;if(yq){const q=yq;yq=null;ytGo(q)}},onStateChange:e=>{if(e.data===0)nx(1)},onError:()=>{pp=false;sync();toast("Không phát được video này (có thể bị chặn nhúng)")}}})}
 function ytLoad(){if(document.getElementById("yta"))return;window.onYouTubeIframeAPIReady=ytMake;const s=document.createElement("script");s.id="yta";s.src="https://www.youtube.com/iframe_api";document.head.append(s)}
 function ytGo(id){if(yr){yp.loadVideoById(id);clearInterval(sy);sy=setInterval(ytTick,500)}else{yq=id;ytLoad();ytMake()}}
-function resume(){const t=MUSIC[ix];if(t.yt){if(yr){yp.playVideo();clearInterval(sy);sy=setInterval(ytTick,500)}else ytGo(t.yt)}else if(t.src==="synth")syn();else au.play().catch(()=>{})}
+function resume(){const t=MUSIC[ix];if(t.yt){if(yr){yp.playVideo();clearInterval(sy);sy=setInterval(ytTick,500)}else ytGo(t.yt)}else if(t.src==="synth")syn();else au.play().catch(pe)}
 function syn(){ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();const N=[220,261.6,329.6,392,329.6,261.6,293.7,349.2];let i=0;clearInterval(sy);
 const tick=()=>{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type="triangle";o.frequency.value=N[i%8]*(i%16<8?1:1.5);i++;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.16,t+.03);g.gain.exponentialRampToValueAtTime(.0001,t+.75);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+.8);sp=(sp+.0063)%1;bar(sp)};tick();sy=setInterval(tick,380)}
 function start(i){const t=MUSIC[i];if(!t)return;
 if(!t.src&&!t.yt){toast(t.link?"Chưa có file âm thanh, đang mở bài trên nguồn gốc":"Bài này chưa có file âm thanh, thêm src trong MUSIC nhé");if(ok(t.link))window.open(t.link,"_blank","noopener");return}
 halt();ix=i;sp=0;bar(0);$("#ptt").textContent=t.title||"";$("#pta").textContent=t.artist||"";cv($("#pcv"),t,i,"♪");pp=true;
-if(t.yt)ytGo(t.yt);else if(t.src==="synth")syn();else{au.src=t.src;au.play().catch(()=>{pp=false;sync();toast("Không phát được file này, kiểm tra lại đường dẫn nhé")})}sync()}
+if(t.yt)ytGo(t.yt);else if(t.src==="synth")syn();else{t.n=0;au.src=t.src;au.play().catch(pe)}sync()}
 function tog(){if(ix<0)return start(Math.max(0,MUSIC.findIndex(t=>t.src||t.yt)));if(pp){halt();pp=false}else{resume();pp=true}sync()}
 function nx(d){const n=MUSIC.length;let j=ix;for(let k=0;k<n;k++){j=(j+d+n)%n;if(MUSIC[j].src||MUSIC[j].yt){start(j);return}}}
-au.ontimeupdate=()=>bar(au.currentTime/(au.duration||1));au.onended=()=>nx(1);au.onerror=()=>{if(pp){pp=false;sync();toast("Không phát được file này, kiểm tra lại đường dẫn nhé")}};
+au.ontimeupdate=()=>bar(au.currentTime/(au.duration||1));au.onended=()=>nx(1);au.onerror=()=>{const t=MUSIC[ix];if(!pp||!t)return;if(t.alts&&t.n<t.alts.length){au.src=t.alts[t.n++];au.play().catch(pe);return}pp=false;sync();toast("Không tải được file nhạc. Kiểm tra: file có trong repo, repo công khai, GitHub Pages đã deploy xong")};
 $("#pbar").onclick=e=>{if(ix<0)return;const r=e.currentTarget.getBoundingClientRect(),q=(e.clientX-r.left)/r.width,t=MUSIC[ix];if(t.yt){if(yr)try{yp.seekTo(q*yp.getDuration(),true)}catch(x){}}else if(t.src!=="synth"&&au.duration)au.currentTime=q*au.duration};
 $("#ppb").onclick=tog;$("#pnx").onclick=()=>nx(1);$("#ppv").onclick=()=>nx(-1);$("#pcl").onclick=()=>{halt();pp=false;ix=-1;sync()};
 MUSIC.forEach(t=>{if(t.auto)fetch("https://www.youtube.com/oembed?format=json&url="+encodeURIComponent(t.link)).then(r=>r.json()).then(j=>{t.title=j.title;t.artist=j.author_name;t.auto=0;if(MUSIC[ix]===t){$("#ptt").textContent=t.title;$("#pta").textContent=t.artist}}).catch(()=>{t.title="Bài hát YouTube"})});
