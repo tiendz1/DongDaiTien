@@ -495,38 +495,91 @@ AN.addEventListener("change",()=>{NM.disabled=AN.checked});
 
 const VC=$("#vc"),VCF=$("#vc-ft"),VB=$("#vbadge");
 const setVisitText=(txt,title)=>{if(VC)VC.textContent=txt;if(VCF)VCF.textContent=txt;if(VB&&title)VB.title=title};
+const isStaticHost=/\.github\.io$/i.test(location.hostname)||location.protocol==="file:";
+const PUBLIC_FIREBASE_CONFIG={
+  apiKey:"AIzaSyA27NKlYHKIo1yCjdRMdOm852l90uqxF4E",
+  authDomain:"dongdaitien.firebaseapp.com",
+  projectId:"dongdaitien",
+  storageBucket:"dongdaitien.firebasestorage.app",
+  messagingSenderId:"484224191932",
+  appId:"1:484224191932:web:3383c08465d13557b4afb9",
+  measurementId:"G-FPDGRKLQ5E"
+};
 
-// visitor counter + live reactions (server-persisted, keeps Firestore guestbook rule untouched)
-(async()=>{
+// visitor counter + live reactions (uses /api/stats when Node server exists, falls back cleanly on GitHub Pages)
 const RKEYS=["love","fire","spark","game"];
 const REMO={love:"💜",fire:"🔥",spark:"⚡",game:"🎮"};
+const LOCAL_STATS_KEY="ddt_local_stats";
+let statsMode="local";
 let state={visits:0,reactions:{love:0,fire:0,spark:0,game:0}};
-const renderStats=(s)=>{
+let fsReactFn=null;
+
+const readLocalStats=()=>{
+  try{
+    const raw=JSON.parse(localStorage.getItem(LOCAL_STATS_KEY)||"null");
+    if(raw&&typeof raw==="object"){
+      return {
+        visits:Math.max(0,Number(raw.visits)||0),
+        reactions:{
+          love:Math.max(0,Number(raw.reactions?.love)||0),
+          fire:Math.max(0,Number(raw.reactions?.fire)||0),
+          spark:Math.max(0,Number(raw.reactions?.spark)||0),
+          game:Math.max(0,Number(raw.reactions?.game)||0)
+        }
+      };
+    }
+  }catch(_){}
+  return {visits:0,reactions:{love:0,fire:0,spark:0,game:0}};
+};
+const writeLocalStats=(s)=>{try{localStorage.setItem(LOCAL_STATS_KEY,JSON.stringify(s))}catch(_){}};
+const renderStats=(s,title)=>{
   if(!s)return;
   state=s;
   const v=Number(s.visits||0);
-  setVisitText(v.toLocaleString("vi-VN"),"Tổng số lượt ghé thăm trang");
+  setVisitText(v.toLocaleString("vi-VN"),title||(statsMode==="local"?"Lượt truy cập lưu trên trình duyệt (GitHub Pages không có máy chủ)":"Tổng số lượt ghé thăm trang"));
   RKEYS.forEach(k=>{
     const el=document.querySelector(`[data-rc="${k}"]`);
     if(el)el.textContent=Number(s.reactions?.[k]||0).toLocaleString("vi-VN");
   });
 };
-const loadStats=async()=>{
+
+const loadApiStats=async()=>{
+  if(isStaticHost)return false;
   try{
     const r=await fetch("/api/stats",{cache:"no-store"});
-    if(r.ok)renderStats(await r.json());
-  }catch(_){}
-};
-await loadStats();
-if(!sessionStorage.getItem("ddt_visited")){
-  try{
-    const r=await fetch("/api/stats/visit",{method:"POST"});
-    if(r.ok){
+    const ct=r.headers.get("content-type")||"";
+    if(r.ok&&ct.includes("application/json")){
+      statsMode="api";
       renderStats(await r.json());
-      sessionStorage.setItem("ddt_visited","1");
+      return true;
     }
   }catch(_){}
+  return false;
+};
+
+if(await loadApiStats()){
+  if(!sessionStorage.getItem("ddt_visited")){
+    try{
+      const r=await fetch("/api/stats/visit",{method:"POST"});
+      if(r.ok){
+        renderStats(await r.json());
+        sessionStorage.setItem("ddt_visited","1");
+      }
+    }catch(_){}
+  }
+  setInterval(()=>{if(statsMode==="api"&&document.visibilityState==="visible")loadApiStats()},20000);
+  document.addEventListener("visibilitychange",()=>{if(statsMode==="api"&&document.visibilityState==="visible")loadApiStats()});
+}else{
+  statsMode="local";
+  let ls=readLocalStats();
+  if(!sessionStorage.getItem("ddt_visited")){
+    ls={...ls,visits:ls.visits+1};
+    writeLocalStats(ls);
+    sessionStorage.setItem("ddt_visited","1");
+  }
+  renderStats(ls);
 }
+
 const cool={};
 document.querySelectorAll(".rxb").forEach(btn=>{
   btn.addEventListener("click",async()=>{
@@ -536,7 +589,8 @@ document.querySelectorAll(".rxb").forEach(btn=>{
     if(cool[k]&&now-cool[k]<450)return;
     cool[k]=now;
     const prev=Number(state.reactions?.[k]||0);
-    renderStats({...state,reactions:{...state.reactions,[k]:prev+1}});
+    const nextState={...state,reactions:{...state.reactions,[k]:prev+1}};
+    renderStats(nextState);
     btn.classList.remove("pop");void btn.offsetWidth;btn.classList.add("pop");
     setTimeout(()=>btn.classList.remove("pop"),220);
     if(!rm){
@@ -552,38 +606,68 @@ document.querySelectorAll(".rxb").forEach(btn=>{
         setTimeout(()=>h.remove(),1600);
       }
     }
-    try{
-      const r=await fetch("/api/stats/react",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:k})});
-      if(r.ok)renderStats(await r.json());
-      else throw new Error("React failed");
-    }catch(_){
-      renderStats({...state,reactions:{...state.reactions,[k]:prev}});
+    if(statsMode==="api"){
+      try{
+        const r=await fetch("/api/stats/react",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:k})});
+        if(r.ok)renderStats(await r.json());
+        else throw new Error("React failed");
+      }catch(_){
+        renderStats({...state,reactions:{...state.reactions,[k]:prev}});
+      }
+    }else if(statsMode==="firestore"&&fsReactFn){
+      fsReactFn(k,prev);
+    }else{
+      writeLocalStats(nextState);
     }
   });
 });
-setInterval(()=>{if(document.visibilityState==="visible")loadStats()},20000);
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")loadStats()});
-})();
 
 let firebaseConfig = {};
-try {
-  const res = await fetch("/api/firebase-config");
-  if (res.ok) firebaseConfig = await res.json();
-} catch (_) {}
-
+if(!isStaticHost){
+  try {
+    const res = await fetch("/api/firebase-config");
+    const ct = res.headers.get("content-type") || "";
+    if (res.ok && ct.includes("application/json")) firebaseConfig = await res.json();
+  } catch (_) {}
+}
 if (!firebaseConfig.apiKey || firebaseConfig.apiKey === "YOUR_API_KEY") {
-  L.textContent = "Chưa cấu hình Firebase (hãy dán firebaseConfig của bạn vào code để bật tính năng lời nhắn).";
-  ST.textContent = "Chưa kết nối Firebase.";
-  return;
+  firebaseConfig = PUBLIC_FIREBASE_CONFIG;
 }
 
 try {
   const { initializeApp } = await import("https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js");
-  const { getFirestore, collection, addDoc, query, orderBy, limit, onSnapshot, serverTimestamp } = await import("https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js");
+  const { getFirestore, collection, doc, addDoc, setDoc, increment, query, orderBy, limit, onSnapshot, serverTimestamp } = await import("https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js");
 
   const app = initializeApp(firebaseConfig);
   const db = getFirestore(app);
   const guestbookRef = collection(db, "guestbook");
+
+  if(statsMode!=="api"){
+    const statsDoc=doc(db,"stats","summary");
+    onSnapshot(statsDoc,(snap)=>{
+      if(!snap.exists())return;
+      statsMode="firestore";
+      const d=snap.data()||{};
+      renderStats({
+        visits:Number(d.visits||0),
+        reactions:{
+          love:Number(d.love||0),
+          fire:Number(d.fire||0),
+          spark:Number(d.spark||0),
+          game:Number(d.game||0)
+        }
+      },"Tổng số lượt ghé thăm lưu trên Firestore");
+    },()=>{});
+    fsReactFn=(k,prev)=>{
+      setDoc(statsDoc,{[k]:increment(1)},{merge:true}).catch(()=>{
+        statsMode="local";
+        writeLocalStats({...state,reactions:{...state.reactions,[k]:prev+1}});
+      });
+    };
+    if(!sessionStorage.getItem("ddt_fs_visited")){
+      setDoc(statsDoc,{visits:increment(1)},{merge:true}).then(()=>sessionStorage.setItem("ddt_fs_visited","1")).catch(()=>{});
+    }
+  }
 
   const tm = setTimeout(() => {
     L.textContent = "Chưa tải được lời nhắn lúc này (kiểm tra kết nối hoặc Firestore Rules).";
