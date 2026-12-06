@@ -73,10 +73,12 @@ nav li a.act::after,nav li a:hover::after{right:0}
 
 /* Layout & Headings */
 section{padding:88px 5vw;max-width:1160px;margin:auto}
-h2{font:700 clamp(1.75rem,3.6vw,2.55rem)/1.14 var(--f-disp);letter-spacing:-.025em;margin-bottom:34px;text-wrap:balance;display:flex;flex-direction:column;align-items:flex-start}
+h2{position:relative;font:700 clamp(1.75rem,3.6vw,2.55rem)/1.14 var(--f-disp);letter-spacing:-.025em;margin-bottom:34px;text-wrap:balance;display:flex;flex-direction:column;align-items:flex-start}
+h2>span{position:relative;z-index:1}
 h2 .sec-k{font:500 .74rem/1 var(--f-mono);letter-spacing:.14em;text-transform:uppercase;color:var(--mut);margin-bottom:8px}
-h2::after{content:"";display:block;height:2px;width:0;margin-top:14px;background:var(--acc);transition:width .9s .2s cubic-bezier(.16,1,.3,1)}
+h2::after{content:"";position:relative;z-index:1;display:block;height:2px;width:0;margin-top:14px;background:var(--acc);transition:width .9s .2s cubic-bezier(.16,1,.3,1)}
 h2.on::after{width:52px}
+.h2-fx{position:absolute;left:-32px;top:-24px;width:calc(100% + 64px);height:calc(100% + 48px);pointer-events:none;z-index:0}
 
 /* Hero */
 .hero{min-height:92vh;display:grid;grid-template-columns:1.15fr .85fr;gap:56px;align-items:center;padding-top:114px;padding-bottom:64px}
@@ -256,7 +258,7 @@ body.go .hero .type{animation:rise .8s .38s backwards cubic-bezier(.16,1,.3,1)}
 body.go .hero .slogan{animation:rise .8s .46s backwards cubic-bezier(.16,1,.3,1)}
 body.go .hero .cta-row{animation:rise .8s .54s backwards cubic-bezier(.16,1,.3,1)}
 body.go .media{animation:pop .95s .28s backwards cubic-bezier(.16,1,.3,1)}
-@media (prefers-reduced-motion:reduce){#ld,.cur-aura,.cur-ring{display:none!important}*{animation:none!important;transition:none!important}.rv,.tl .aw-row,.sk>div,.ct a.card{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){#ld,.cur-aura,.cur-ring,.h2-fx{display:none!important}*{animation:none!important;transition:none!important}.rv,.aw-row.rv,.sk>div,.ct a.card{opacity:1;transform:none}}
 
 /* Progress, Vinyl Stack, Modals, Mini-Player */
 #sp{position:fixed;top:env(safe-area-inset-top,0px);left:0;height:2px;width:100%;transform-origin:left;transform:scaleX(0);background:var(--acc);z-index:62}
@@ -997,6 +999,121 @@ if(sb)sb.addEventListener("click",()=>{
   renderStatus();
 });
 renderStatus();
+})();
+// section heading scroll-in particles (subtle champagne motes & micro-glints)
+(()=>{
+  if(rm)return;
+  const heads=[...document.querySelectorAll("section h2")];
+  if(!heads.length)return;
+  const PAD_X=32,PAD_Y=24;
+  const items=heads.map(h=>{
+    const c=document.createElement("canvas");
+    c.className="h2-fx";
+    c.setAttribute("aria-hidden","true");
+    h.prepend(c);
+    return {h,c,ctx:c.getContext("2d"),w:0,ht:0,tw:220,dpr:1,active:false,pts:[],lastBurst:0,spawnAcc:0};
+  });
+  const measure=it=>{
+    const r=it.h.getBoundingClientRect();
+    const tEl=it.h.querySelector("span:last-of-type");
+    const tw=Math.max(120,Math.round((tEl?tEl.getBoundingClientRect().width:220)+16));
+    const w=Math.max(200,Math.min(Math.round(r.width+PAD_X*2),tw+PAD_X*2+40));
+    const ht=Math.max(100,Math.round(r.height+PAD_Y*2));
+    const dpr=Math.min(window.devicePixelRatio||1,2);
+    it.tw=tw;
+    if(it.w===w&&it.ht===ht&&it.dpr===dpr)return;
+    it.w=w;it.ht=ht;it.dpr=dpr;
+    it.c.style.width=w+"px";
+    it.c.style.height=ht+"px";
+    it.c.width=Math.round(w*dpr);
+    it.c.height=Math.round(ht*dpr);
+    it.ctx.setTransform(dpr,0,0,dpr,0,0);
+  };
+  const spawn=(it,burst)=>{
+    const spanX=Math.min(it.w-PAD_X*2,it.tw+16);
+    const x0=PAD_X-6+Math.random()*Math.max(110,spanX);
+    const y0=burst?(PAD_Y+it.ht-PAD_Y*2-4-Math.random()*30):(PAD_Y+10+Math.random()*Math.max(40,it.ht-PAD_Y*2));
+    const tone=Math.random();
+    it.pts.push({
+      x:x0,y:y0,
+      vx:(Math.random()-.5)*(burst?.55:.22),
+      vy:burst?(-0.28-Math.random()*.55):(-0.1-Math.random()*.22),
+      r:burst?(1+Math.random()*1.4):(0.85+Math.random()*1.05),
+      star:burst&&Math.random()<.24,
+      tone:tone<.72?0:tone<.9?1:2,
+      life:0,
+      max:burst?(72+Math.random()*48):(110+Math.random()*70),
+      phase:Math.random()*6.28,
+      sway:.12+Math.random()*.22
+    });
+  };
+  let raf=0;
+  const drawStar=(ctx,x,y,r)=>{
+    ctx.beginPath();
+    ctx.moveTo(x-r*2.2,y);ctx.lineTo(x+r*2.2,y);
+    ctx.moveTo(x,y-r*2.2);ctx.lineTo(x,y+r*2.2);
+    ctx.stroke();
+  };
+  const tick=()=>{
+    const light=document.documentElement.getAttribute("data-theme")==="light";
+    const pal=light?["154,103,31","67,56,202","120,105,82"]:["226,184,107","243,241,235","124,106,239"];
+    let any=false;
+    for(const it of items){
+      if(!it.active&&!it.pts.length)continue;
+      if(it.active){
+        it.spawnAcc++;
+        if(it.spawnAcc>=18&&it.pts.length<12){it.spawnAcc=0;spawn(it,false)}
+      }
+      const {ctx,w,ht,pts}=it;
+      ctx.clearRect(0,0,w,ht);
+      for(let i=pts.length-1;i>=0;i--){
+        const p=pts[i];
+        p.life++;
+        if(p.life>=p.max){pts.splice(i,1);continue}
+        p.x+=p.vx+Math.sin(p.life*.045+p.phase)*p.sway;
+        p.y+=p.vy;
+        p.vx*=.992;
+        const k=p.life/p.max;
+        const fade=k<.18?(k/.18):Math.pow(1-(k-.18)/.82,1.6);
+        const tw=.75+.25*Math.sin(p.life*.14+p.phase);
+        const a=(p.star?.62:.52)*fade*tw*(light?.82:1);
+        const col=pal[p.tone];
+        if(p.star){
+          ctx.strokeStyle=`rgba(${col},${a})`;
+          ctx.lineWidth=.9;
+          drawStar(ctx,p.x,p.y,p.r);
+        }else{
+          ctx.fillStyle=`rgba(${col},${a})`;
+          ctx.beginPath();
+          ctx.arc(p.x,p.y,p.r,0,6.283);
+          ctx.fill();
+        }
+      }
+      if(it.active||pts.length)any=true;
+    }
+    raf=any?requestAnimationFrame(tick):0;
+  };
+  const wake=()=>{if(!raf)raf=requestAnimationFrame(tick)};
+  const hio=new IntersectionObserver(es=>{
+    const now=performance.now();
+    es.forEach(e=>{
+      const it=items.find(x=>x.h===e.target);
+      if(!it)return;
+      if(e.isIntersecting){
+        measure(it);
+        it.active=true;
+        if(now-it.lastBurst>1200){
+          it.lastBurst=now;
+          for(let i=0;i<20;i++)spawn(it,true);
+        }
+        wake();
+      }else{
+        it.active=false;
+      }
+    });
+  },{threshold:.25,rootMargin:"0px 0px -6% 0px"});
+  items.forEach(it=>{measure(it);hio.observe(it.h)});
+  addEventListener("resize",()=>items.forEach(measure),{passive:true});
 })();
 // ambient dust motes
 const cv=$("#fx"),cx=cv.getContext("2d");let W,H,P=[];
